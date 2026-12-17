@@ -17,27 +17,6 @@
 
 ---
 
-## App Preview
-
-The screenshots below follow the customer journey in page order: QR start, PDF setup, payment, live print progress, and print completion.
-
-<table>
-  <tr>
-    <td align="center" width="50%"><strong>1. QR Start</strong><br /><img src="docs/preview/1.png" width="250" alt="Customer QR start page" /></td>
-    <td align="center" width="50%"><strong>2. PDF Upload and Print Options</strong><br /><img src="docs/preview/2.png" width="250" alt="PDF preview and print settings" /></td>
-  </tr>
-  <tr>
-    <td align="center" width="50%"><strong>3. bKash-Themed Demo Checkout</strong><br /><img src="docs/preview/3.png" width="250" alt="Simulated bKash payment screen" /></td>
-    <td align="center" width="50%"><strong>4. Payment and Print Progress</strong><br /><img src="docs/preview/4.png" width="250" alt="Payment confirmation with live print progress" /></td>
-  </tr>
-  <tr>
-    <td align="center" width="50%"><strong>5. Print Complete and Pickup</strong><br /><img src="docs/preview/5.png" width="250" alt="Print completion and assigned printer pickup" /></td>
-    <td width="50%"></td>
-  </tr>
-</table>
-
----
-
 ## 📌 Overview
 
 **Smart QR-Based Printing Management System** is a QR-based printing management platform designed to simplify document printing at photocopy shops, educational institutions, offices, and commercial printing centers.
@@ -51,6 +30,28 @@ Customers scan a QR code, upload their PDF, select printing options, view the ca
 The system combines a modern web application with a local Print Agent that communicates with printers connected to the shop's computer.
 
 > **Project Goal:** Build a reliable, secure, and scalable printing platform that makes document printing faster for customers and easier to manage for shop owners.
+
+## App Preview
+
+The screenshots below follow the customer journey in page order: QR start, PDF setup, payment, live print progress, and print completion.
+
+<table width="100%">
+  <tr>
+    <td align="center" width="33%"><strong>1. QR Start</strong><br /><img src="docs/preview/1.png" width="190" alt="Customer QR start page" /></td>
+    <td align="center" width="33%"><strong>2. PDF Upload and Print Options</strong><br /><img src="docs/preview/2.png" width="190" alt="PDF preview and print settings" /></td>
+    <td align="center" width="33%"><strong>3. bKash-Themed Demo Checkout</strong><br /><img src="docs/preview/3.png" width="190" alt="Simulated bKash payment screen" /></td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">
+      <table align="center">
+        <tr>
+          <td align="center"><strong>4. Payment and Print Progress</strong><br /><img src="docs/preview/4.png" width="210" alt="Payment confirmation with live print progress" /></td>
+          <td align="center"><strong>5. Print Complete and Pickup</strong><br /><img src="docs/preview/5.png" width="210" alt="Print completion and assigned printer pickup" /></td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
 
 ## ✨ Key Features
 
