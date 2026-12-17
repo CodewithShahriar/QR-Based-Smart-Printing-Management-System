@@ -35,23 +35,16 @@ The system combines a modern web application with a local Print Agent that commu
 
 The screenshots below follow the customer journey in page order: QR start, PDF setup, payment, live print progress, and print completion.
 
-<table width="100%">
-  <tr>
-    <td align="center" width="33%"><img src="docs/preview/1.png" width="190" alt="Customer QR start page" /></td>
-    <td align="center" width="33%"><img src="docs/preview/2.png" width="190" alt="PDF preview and print settings" /></td>
-    <td align="center" width="33%"><img src="docs/preview/3.png" width="190" alt="Simulated bKash payment screen" /></td>
-  </tr>
-  <tr>
-    <td colspan="3" align="center">
-      <table align="center">
-        <tr>
-          <td align="center"><img src="docs/preview/4.png" width="210" alt="Payment confirmation with live print progress" /></td>
-          <td align="center"><img src="docs/preview/5.png" width="210" alt="Print completion and assigned printer pickup" /></td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/preview/1.png" width="210" alt="Customer QR start page" />&nbsp;&nbsp;
+  <img src="docs/preview/2.png" width="210" alt="PDF preview and print settings" />&nbsp;&nbsp;
+  <img src="docs/preview/3.png" width="210" alt="Simulated bKash payment screen" />
+</p>
+
+<p align="center">
+  <img src="docs/preview/4.png" width="220" alt="Payment confirmation with live print progress" />&nbsp;&nbsp;
+  <img src="docs/preview/5.png" width="220" alt="Print completion and assigned printer pickup" />
+</p>
 
 ## ✨ Key Features
 
