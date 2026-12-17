@@ -19,7 +19,8 @@ export function QrStartPage() {
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white">
           <Printer className="h-6 w-6" />
         </div>
-        <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-indigo-600">SmartPrint BD</p>
+        <p className="mt-5 text-sm font-bold leading-tight text-indigo-700">Smart QR-Based Printing Management System</p>
+        <p className="mt-1 text-xs text-slate-500">Boteshwar Bazar, Sylhet</p>
         <h1 className="mt-2 text-2xl font-bold text-slate-900">Start with the shop QR</h1>
         <p className="mt-2 text-sm text-slate-500">Scan the code or click it to upload a PDF and place your print order.</p>
 

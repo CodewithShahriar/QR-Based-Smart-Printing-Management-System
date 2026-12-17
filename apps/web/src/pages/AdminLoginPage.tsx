@@ -36,8 +36,8 @@ export function AdminLoginPage() {
             <Printer className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-slate-900">SmartPrint Admin</h1>
-            <p className="text-xs text-slate-500">Shop Owner Dashboard</p>
+            <h1 className="text-base font-bold leading-tight text-slate-900">Smart QR-Based Printing Management System</h1>
+            <p className="mt-1 text-xs text-slate-500">Boteshwar Bazar, Sylhet | Admin</p>
           </div>
         </div>
 

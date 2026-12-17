@@ -52,8 +52,8 @@ export function AdminDashboardLayout() {
             <Printer className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm font-bold text-slate-900">SmartPrint BD</p>
-            <p className="text-xs text-slate-500">Admin Console</p>
+            <p className="max-w-48 text-sm font-bold leading-tight text-slate-900">Smart QR-Based Printing Management System</p>
+            <p className="mt-1 text-xs text-slate-500">Boteshwar Bazar, Sylhet</p>
           </div>
         </div>
 

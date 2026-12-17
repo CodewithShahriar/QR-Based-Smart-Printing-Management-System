@@ -1,7 +1,13 @@
 import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
+import fs from 'fs';
+import path from 'path';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { Shop } from './models/Shop';
 import { AdminUser } from './models/AdminUser';
 import { PrinterDevice } from './models/PrinterDevice';
+import { PrintJob } from './models/PrintJob';
+import { PaymentTransaction } from './models/PaymentTransaction';
 import { env } from './config/env';
 import { DEFAULT_PRICING } from '@qr-print/shared';
 
@@ -18,6 +24,9 @@ export async function ensureSeeded(): Promise<void> {
       fileRetentionHours: env.fileRetentionHours,
     });
   }
+  shop.name = 'Smart QR-Based Printing Management System';
+  shop.address = 'Boteshwar Bazar, Sylhet';
+  await shop.save();
 
   const demoPrinters: Array<{
     printerNumber: string;
@@ -91,6 +100,8 @@ export async function ensureSeeded(): Promise<void> {
     );
   }
 
+  await seedDemoPrintHistory(shop._id);
+
   const existingAdmin = await AdminUser.findOne({ email: env.adminEmail.toLowerCase() });
   if (!existingAdmin) {
     const passwordHash = await bcrypt.hash(env.adminPassword, 10);
@@ -101,6 +112,122 @@ export async function ensureSeeded(): Promise<void> {
       role: 'owner',
       shopId: shop._id,
     });
+  }
+}
+
+async function seedDemoPrintHistory(
+  shopId: mongoose.Types.ObjectId
+): Promise<void> {
+  const printers = await PrinterDevice.find({ shopId, agentId: 'demo-simulator' }).sort({ printerNumber: 1 });
+  if (printers.length === 0) return;
+
+  const previewFilename = 'demo-history-preview.pdf';
+  const previewPath = path.join(env.uploadDir, previewFilename);
+  if (!fs.existsSync(previewPath)) {
+    fs.mkdirSync(env.uploadDir, { recursive: true });
+    const pdf = await PDFDocument.create();
+    const page = pdf.addPage([595.28, 841.89]);
+    const font = await pdf.embedFont(StandardFonts.HelveticaBold);
+    page.drawText('Smart QR Print - Demo History Sample', { x: 64, y: 750, size: 18, font, color: rgb(0.15, 0.2, 0.35) });
+    page.drawText('This document represents seeded historical demo output.', { x: 64, y: 715, size: 11, color: rgb(0.35, 0.4, 0.5) });
+    fs.writeFileSync(previewPath, await pdf.save());
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const rowsPerDay = [3, 5, 4, 6, 3, 5, 4];
+  const pricing = (await Shop.findById(shopId))?.pricing;
+  if (!pricing) return;
+
+  for (let dayOffset = 1; dayOffset <= rowsPerDay.length; dayOffset += 1) {
+    const day = new Date(today);
+    day.setDate(today.getDate() - dayOffset);
+    const count = rowsPerDay[dayOffset - 1];
+
+    for (let index = 0; index < count; index += 1) {
+      const orderId = `DEMO-HIST-${day.toISOString().slice(0, 10).replaceAll('-', '')}-${String(index + 1).padStart(2, '0')}`;
+      const selectedPages = 1 + ((dayOffset * 3 + index * 2) % 8);
+      const copies = 1 + ((dayOffset + index) % 2);
+      const printedSides = selectedPages * copies;
+      const colorMode = (dayOffset + index) % 4 === 0 ? 'color' : 'bw';
+      const duplexMode = (dayOffset + index) % 3 === 0 ? 'double' : 'single';
+      const physicalSheets = duplexMode === 'double' ? Math.ceil(printedSides / 2) : printedSides;
+      const ratePerSideBdt = colorMode === 'color' ? pricing.colorPerSideBdt : pricing.bwPerSideBdt;
+      const totalAmountBdt = printedSides * ratePerSideBdt;
+      const printer = printers[(dayOffset * 2 + index) % printers.length];
+      const createdAt = new Date(day);
+      createdAt.setHours(9 + ((index * 2 + dayOffset) % 10), (index * 13) % 60, 0, 0);
+      const completedAt = new Date(createdAt.getTime() + 3 * 60_000 + index * 60_000);
+
+      await PrintJob.updateOne(
+        { orderId },
+        {
+          $setOnInsert: {
+            orderId,
+            customerId: `demo-customer-${String((dayOffset * 5 + index) % 23 + 1).padStart(2, '0')}`,
+            shopId,
+            originalFilename: `Demo history sample ${String(index + 1).padStart(2, '0')}.pdf`,
+            storedFilename: previewFilename,
+            fileSizeBytes: fs.statSync(previewPath).size,
+            totalPages: selectedPages,
+            selectedPagesRange: 'all',
+            selectedPagesList: Array.from({ length: selectedPages }, (_, pageIndex) => pageIndex + 1),
+            copies,
+            colorMode,
+            duplexMode,
+            priceBreakdown: {
+              selectedPages,
+              copies,
+              printedSides,
+              physicalSheets,
+              ratePerSideBdt,
+              totalAmountBdt,
+              colorMode,
+              duplexMode,
+            },
+            status: 'completed',
+            paymentStatus: 'verified',
+            isTestJob: false,
+            isDemoData: true,
+            assignedPrinterId: printer._id,
+            assignedPrinterName: printer.name,
+            assignedPrinterNumber: printer.printerNumber,
+            printProgressPercent: 100,
+            downloadToken: null,
+            downloadTokenExpiresAt: null,
+            sentToPrinterAt: completedAt,
+            completedAt,
+            createdAt,
+            updatedAt: completedAt,
+          },
+        },
+        { upsert: true, timestamps: false }
+      );
+
+      const job = await PrintJob.findOne({ orderId });
+      if (!job) continue;
+      const idempotencyKey = `demo-history-${orderId}`;
+      await PaymentTransaction.updateOne(
+        { idempotencyKey },
+        {
+          $setOnInsert: {
+            shopId,
+            jobId: job._id,
+            orderId,
+            amountBdt: totalAmountBdt,
+            provider: 'demo_simulator',
+            isDemo: true,
+            status: 'verified',
+            idempotencyKey,
+            scenario: 'success',
+            transactionRef: `DEMO-HISTORY-${orderId}`,
+            createdAt,
+            updatedAt: completedAt,
+          },
+        },
+        { upsert: true, timestamps: false }
+      );
+    }
   }
 }
 

@@ -15,6 +15,7 @@ interface PrintJobRow {
   priceBreakdown: { totalAmountBdt: number; printedSides: number };
   status: string;
   paymentStatus: string;
+  isDemoData?: boolean;
   assignedPrinterName?: string | null;
   failureReason?: string | null;
   createdAt: string;
@@ -152,6 +153,7 @@ export function AdminJobsPage() {
                     <div className="max-w-[180px] truncate font-medium text-slate-800">
                       {job.originalFilename}
                     </div>
+                    {job.isDemoData && <span className="mt-0.5 inline-flex rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-700">Demo history</span>}
                     <div className="text-xs text-slate-400">
                       {new Date(job.createdAt).toLocaleTimeString()}
                     </div>

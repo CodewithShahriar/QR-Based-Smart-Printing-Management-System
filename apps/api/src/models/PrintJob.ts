@@ -18,6 +18,7 @@ export interface IPrintJob extends Document {
   status: JobStatus;
   paymentStatus: PaymentStatus;
   isTestJob?: boolean;
+  isDemoData?: boolean;
   assignedPrinterId?: mongoose.Types.ObjectId | null;
   assignedPrinterName?: string | null;
   assignedPrinterNumber?: string | null;
@@ -80,6 +81,7 @@ const PrintJobSchema = new Schema<IPrintJob>(
       index: true,
     },
     isTestJob: { type: Boolean, default: false, index: true },
+    isDemoData: { type: Boolean, default: false, index: true },
     assignedPrinterId: { type: Schema.Types.ObjectId, ref: 'PrinterDevice', default: null },
     assignedPrinterName: { type: String, default: null },
     assignedPrinterNumber: { type: String, default: null },
