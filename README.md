@@ -1,4 +1,4 @@
-# 🖨️ PrintFlow — Smart QR-Based Printing Management System
+# Smart QR-Based Printing Management System
 
 <p align="center">
   <strong>Scan. Upload. Pay. Print.</strong>
@@ -17,11 +17,11 @@
 
 ## 📌 Overview
 
-**PrintFlow** is a QR-based printing management platform designed to simplify document printing at photocopy shops, educational institutions, offices, and commercial printing centers.
+**Smart QR-Based Printing Management System** is a QR-based printing management platform designed to simplify document printing at photocopy shops, educational institutions, offices, and commercial printing centers.
 
 Traditionally, customers send PDF documents through WhatsApp, wait for shop staff to download the files, explain their printing preferences, and pay manually. This process can become slow and inefficient when multiple customers arrive simultaneously.
 
-PrintFlow replaces this manual workflow with an automated digital experience.
+Smart QR-Based Printing Management System replaces this manual workflow with an automated digital experience.
 
 Customers scan a QR code, upload their PDF, select printing options, view the calculated price, complete payment, and submit their print jobs. Shop owners manage the entire process through a centralized dashboard, including print queues, printer selection, transaction history, and revenue reports.
 
@@ -84,7 +84,7 @@ The system combines a modern web application with a local Print Agent that commu
 
 ## 🏗️ System Architecture
 
-PrintFlow uses a modular architecture that separates the customer-facing website, backend services, database, and local printing infrastructure.
+Smart QR-Based Printing Management System uses a modular architecture that separates the customer-facing website, backend services, database, and local printing infrastructure.
 
 ```mermaid
 flowchart TB
@@ -258,7 +258,7 @@ Dependencies and versions should be pinned and verified when the project is impl
 The recommended monorepo structure is:
 
 ```text
-printflow/
+smart-qr-printing/
 │
 ├── apps/
 │   ├── web/
@@ -438,7 +438,7 @@ All private routes must enforce authentication and authorization. Validate input
 
 ## 💰 Pricing and Payment
 
-PrintFlow uses configurable shop rates.
+Smart QR-Based Printing Management System uses configurable shop rates.
 
 Example development defaults:
 
@@ -523,7 +523,7 @@ A physical printer is optional for simulation mode.
 
 ```bash
 git clone <your-repository-url>
-cd printflow
+cd smart-qr-printing
 ```
 
 Replace `<your-repository-url>` with the actual repository URL.
@@ -562,7 +562,7 @@ Example backend configuration:
 NODE_ENV=development
 PORT=5000
 
-MONGODB_URI=mongodb://127.0.0.1:27017/printflow
+MONGODB_URI=mongodb://127.0.0.1:27017/smart_qr_printing
 
 FRONTEND_URL=http://localhost:5173
 
@@ -664,7 +664,7 @@ The MVP should be tested in simulation mode before any physical printer is conne
 
 Printing systems process potentially sensitive personal and academic documents.
 
-PrintFlow should implement the following safeguards:
+Smart QR-Based Printing Management System should implement the following safeguards:
 
 - Restrict admin access through authentication and authorization.
 - Validate uploaded files and limit file size.
@@ -729,7 +729,7 @@ A production deployment requires a security review before handling real customer
 
 ## 🎯 Project Vision
 
-PrintFlow aims to make local printing more convenient by combining QR-based customer access, transparent pricing, digital payment workflows, and centralized printer management.
+Smart QR-Based Printing Management System aims to make local printing more convenient by combining QR-based customer access, transparent pricing, digital payment workflows, and centralized printer management.
 
 The long-term goal is to turn the MVP into a multi-shop platform that helps printing businesses reduce manual work, improve customer experience, and manage their operations more efficiently.
 
@@ -753,7 +753,7 @@ This project is intended to use the MIT License. Add the corresponding `LICENSE`
 ---
 
 <p align="center">
-  <strong>PrintFlow</strong>
+  <strong>Smart QR-Based Printing Management System</strong>
   <br />
   Scan. Upload. Pay. Print.
   <br /><br />
