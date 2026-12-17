@@ -531,16 +531,12 @@ export function CustomerPrintPage() {
                 <span className="text-slate-500">Order number</span>
                 <span className="font-mono font-bold text-slate-900">{job.orderId}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Print queue</span>
-                <span className="font-semibold text-slate-900">
-                  {job.queuePosition ? `Number ${job.queuePosition}` : job.status === 'paid' ? 'Waiting for printer' : 'In progress'}
-                </span>
-              </div>
               <div className="flex justify-between gap-3">
                 <span className="text-slate-500">Printer</span>
                 <span className="text-right font-semibold text-slate-900">
-                  {job.assignedPrinterName || 'Waiting for an online printer'}
+                  {job.assignedPrinterName
+                    ? `${job.assignedPrinterNumber ? `${job.assignedPrinterNumber} - ` : ''}${job.assignedPrinterName}`
+                    : 'Waiting for an online printer'}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
@@ -555,7 +551,7 @@ export function CustomerPrintPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Print status</span>
-                <span className="font-semibold capitalize text-indigo-600">{job.status.replaceAll('_', ' ')}</span>
+                <span className={`font-semibold capitalize ${job.status === 'completed' ? 'text-emerald-700' : 'text-indigo-600'}`}>{job.status.replaceAll('_', ' ')}</span>
               </div>
               {txRef && (
                 <div className="flex justify-between">
@@ -571,6 +567,17 @@ export function CustomerPrintPage() {
               </div>
             </div>
 
+            {job.status === 'completed' ? (
+              <div className="mx-auto max-w-sm rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center shadow-sm">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                  <CheckCircle2 className="h-7 w-7" />
+                </div>
+                <h3 className="mt-3 text-base font-bold text-emerald-900">Print complete!</h3>
+                <p className="mt-1 text-sm leading-relaxed text-emerald-800">
+                  Collect your pages from {job.assignedPrinterNumber ? `${job.assignedPrinterNumber} - ` : ''}{job.assignedPrinterName || 'the assigned printer'}.
+                </p>
+              </div>
+            ) : (
             <div className="mx-auto max-w-sm rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm">
               <div className="mb-4 flex items-center justify-between">
                 <div>
@@ -642,12 +649,13 @@ export function CustomerPrintPage() {
                 ))}
               </ol>
             </div>
+            )}
 
-            <p className="mx-auto max-w-sm text-xs leading-relaxed text-slate-500">
+            {job.status !== 'completed' && <p className="mx-auto max-w-sm text-xs leading-relaxed text-slate-500">
               {job.assignedPrinterName
                 ? `Your order will print on ${job.assignedPrinterNumber ? `${job.assignedPrinterNumber} · ` : ''}${job.assignedPrinterName}. Progress updates here automatically.`
                 : 'Payment is complete. An online printer will be assigned automatically as soon as one is available; no shop approval is needed.'}
-            </p>
+            </p>}
 
             <button
               type="button"
