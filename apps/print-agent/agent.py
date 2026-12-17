@@ -8,7 +8,9 @@ from typing import List, Dict, Any, Optional
 import requests
 from dotenv import load_dotenv
 
-load_dotenv()
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(SCRIPT_DIR, ".env"))
+load_dotenv(os.path.join(SCRIPT_DIR, "..", "..", ".env"))
 
 logging.basicConfig(
     level=logging.INFO,
@@ -18,7 +20,11 @@ logger = logging.getLogger("smartprint-agent")
 
 API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:4000").rstrip("/")
 AGENT_ID = os.getenv("AGENT_ID", "shop-pc-01")
-AGENT_SECRET = os.getenv("AGENT_SECRET", "dev-agent-secret-change-in-production")
+AGENT_SECRET = (
+    os.getenv("AGENT_SECRET")
+    or os.getenv("PRINT_AGENT_SHARED_SECRET")
+    or "dev-agent-secret-change-in-production"
+)
 POLL_INTERVAL = int(os.getenv("POLL_INTERVAL_SECONDS", "4"))
 SIMULATION_MODE = os.getenv("SIMULATION_MODE", "true").lower() == "true"
 PRINTER_COMMAND = os.getenv("PRINTER_COMMAND", "").strip()

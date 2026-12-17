@@ -334,6 +334,7 @@ router.get('/jobs/:orderId', async (req, res) => {
     job.status === 'paid' || job.status === 'queued'
       ? await PrintJob.countDocuments({
           shopId: job.shopId,
+          isTestJob: { $ne: true },
           status: { $in: ['paid', 'queued', 'printing'] },
           createdAt: { $lte: job.createdAt },
         })

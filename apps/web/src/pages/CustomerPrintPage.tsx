@@ -242,7 +242,7 @@ export function CustomerPrintPage() {
             <span className="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">QR SELF-SERVICE PRINTING</span>
             <h2 className="mt-3 text-lg font-semibold text-slate-900">Start your print order</h2>
             <p className="mt-1 text-sm text-slate-500">
-              You're at the shop's QR page. Upload a PDF, choose print options, and pay with the demo checkout.
+              You’re at the shop’s QR page. Upload a PDF, choose print options, and continue to checkout.
             </p>
 
             <label className="mt-6 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 px-6 py-12 text-center transition hover:border-indigo-400 hover:bg-indigo-50">
@@ -435,7 +435,7 @@ export function CustomerPrintPage() {
                 onClick={handleProceedToPayment}
                 className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
               >
-                {saving ? 'Saving...' : 'Review Order & Pay (Demo)'}
+                {saving ? 'Saving...' : 'Review Order & Pay'}
               </button>
             </div>
           </div>
@@ -492,7 +492,7 @@ export function CustomerPrintPage() {
                 <form onSubmit={(event) => {
                   event.preventDefault();
                   if (demoOtp !== '123456') {
-                    setError('Demo OTP is incorrect. Enter 123456 to complete this demo payment.');
+                    setError('Incorrect verification code. Enter 123456 to continue.');
                     return;
                   }
                   void handleDemoPayment('success');
@@ -501,14 +501,13 @@ export function CustomerPrintPage() {
                     <h3 className="text-sm font-semibold text-slate-800">Enter verification code</h3>
                     <p className="mt-1 text-xs text-slate-500">Use verification code <strong className="text-slate-700">123456</strong> to continue.</p>
                   </div>
-                  <input value={demoOtp} onChange={(event) => setDemoOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit demo code" className="w-full rounded-xl border border-slate-300 px-3 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-[#e2136e]" />
+                  <input value={demoOtp} onChange={(event) => setDemoOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit verification code" className="w-full rounded-xl border border-slate-300 px-3 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-[#e2136e]" />
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
                     This checkout does not contact bKash, send an OTP, ask for a PIN, or process a real payment.
                   </div>
                   <button type="submit" disabled={paying || demoOtp.length !== 6} className="w-full rounded-xl bg-[#e2136e] px-4 py-3 text-sm font-bold text-white hover:bg-[#c71060] disabled:opacity-50">
-                    {paying ? 'Verifying demo payment…' : `Pay BDT ${job.priceBreakdown.totalAmountBdt}`}
+                    {paying ? 'Verifying payment…' : `Pay BDT ${job.priceBreakdown.totalAmountBdt}`}
                   </button>
-                  <button type="button" disabled={paying} onClick={() => handleDemoPayment('failure')} className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Simulate payment failure</button>
                 </form>
               )}
               <p className="text-center text-[11px] text-slate-400">No real payment will be processed.</p>
@@ -533,19 +532,19 @@ export function CustomerPrintPage() {
               <div className="flex justify-between">
                 <span className="text-slate-500">Print queue</span>
                 <span className="font-semibold text-slate-900">
-                  {job.queuePosition ? `Number ${job.queuePosition}` : 'Waiting for shop'}
+                  {job.queuePosition ? `Number ${job.queuePosition}` : job.status === 'paid' ? 'Waiting for printer' : 'In progress'}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-slate-500">Printer</span>
                 <span className="text-right font-semibold text-slate-900">
-                  {job.assignedPrinterName || 'Waiting for shop to assign a printer'}
+                  {job.assignedPrinterName || 'Waiting for an online printer'}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-slate-500">Print quantity</span>
                 <span className="text-right font-semibold text-slate-900">
-                  {job.selectedPagesCount} pages × {job.copies} {job.copies === 1 ? 'copy' : 'copies'} = {job.selectedPagesCount * job.copies} printed pages
+                  {job.selectedPagesCount} pages x {job.copies} {job.copies === 1 ? 'copy' : 'copies'} = {job.selectedPagesCount * job.copies} printed pages
                 </span>
               </div>
               <div className="flex justify-between">
@@ -573,7 +572,7 @@ export function CustomerPrintPage() {
             <p className="mx-auto max-w-sm text-xs leading-relaxed text-slate-500">
               {job.assignedPrinterName
                 ? `Your order will print on ${job.assignedPrinterName}. The status updates here as the shop processes it.`
-                : 'Payment is complete. The shop still needs to approve the job and assign a printer. The printer name will appear here once assigned.'}
+                : 'Payment is complete. An online printer will be assigned automatically as soon as one is available; no shop approval is needed.'}
             </p>
 
             <button

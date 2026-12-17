@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import { Search, Play, RotateCcw, XCircle, Eye } from 'lucide-react';
+import { Search, RotateCcw, XCircle, Eye } from 'lucide-react';
 import { apiFetch, API_URL, SOCKET_URL } from '../lib/api';
 import { PdfPreview } from '../components/PdfPreview';
 
@@ -57,7 +57,7 @@ export function AdminJobsPage() {
     };
   }, [statusFilter]);
 
-  async function runAction(orderId: string, action: 'queue' | 'cancel' | 'retry') {
+  async function runAction(orderId: string, action: 'cancel' | 'retry') {
     setError(null);
     try {
       await apiFetch(`/api/admin/jobs/${orderId}/${action}`, { method: 'POST' }, true);
@@ -180,18 +180,20 @@ export function AdminJobsPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <select
-                      value=""
-                      onChange={(e) => assignPrinter(job.orderId, e.target.value)}
-                      className="max-w-[150px] rounded-lg border border-slate-200 px-2 py-1 text-xs"
-                    >
-                      <option value="">{job.assignedPrinterName || 'Assign printer...'}</option>
-                      {printers.map((p) => (
-                        <option key={p._id} value={p._id}>
-                          {p.name} ({p.status})
-                        </option>
-                      ))}
-                    </select>
+                    {job.status === 'paid' && !job.assignedPrinterName ? (
+                      <select
+                        value=""
+                        onChange={(e) => assignPrinter(job.orderId, e.target.value)}
+                        className="max-w-[170px] rounded-lg border border-slate-200 px-2 py-1 text-xs"
+                      >
+                        <option value="">{printers.some((p) => p.status === 'online') ? 'Auto assigning...' : 'Waiting for online printer'}</option>
+                        {printers.filter((p) => p.status === 'online').map((p) => (
+                          <option key={p._id} value={p._id}>{p.name}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-xs text-slate-600">{job.assignedPrinterName || 'Auto assigning...'}</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-1.5">
@@ -203,16 +205,6 @@ export function AdminJobsPage() {
                       >
                         <Eye className="h-4 w-4" />
                       </button>
-                      {job.paymentStatus === 'verified' && job.status === 'paid' && (
-                        <button
-                          type="button"
-                          title="Approve & Queue for Print"
-                          onClick={() => runAction(job.orderId, 'queue')}
-                          className="rounded-lg bg-indigo-600 p-1.5 text-white hover:bg-indigo-700"
-                        >
-                          <Play className="h-4 w-4" />
-                        </button>
-                      )}
                       {job.status === 'failed' && job.paymentStatus === 'verified' && (
                         <button
                           type="button"

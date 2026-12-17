@@ -3,6 +3,7 @@ import { PaymentTransaction, IPaymentTransaction } from '../models/PaymentTransa
 import { PrintJob, IPrintJob } from '../models/PrintJob';
 import { PrintEvent } from '../models/PrintEvent';
 import { canTransitionJobStatus } from '@qr-print/shared';
+import { dispatchPaidJobs } from './printerScheduler';
 
 export interface ProcessDemoPaymentInput {
   job: IPrintJob;
@@ -72,6 +73,12 @@ export async function processDemoPayment(
     }
     job.paymentStatus = 'verified';
     await job.save();
+    try {
+      await dispatchPaidJobs(String(job.shopId));
+    } catch (error) {
+      console.error('Could not dispatch paid print job:', error);
+    }
+    const dispatchedJob = (await PrintJob.findById(job._id)) || job;
 
     await PrintEvent.create({
       shopId: job.shopId,
@@ -83,7 +90,7 @@ export async function processDemoPayment(
       metadata: { isDemo: true, amountBdt: tx.amountBdt },
     });
 
-    return { transaction: tx, job, alreadyProcessed: false };
+    return { transaction: tx, job: dispatchedJob, alreadyProcessed: false };
   } else {
     const tx = await PaymentTransaction.create({
       shopId: job.shopId,

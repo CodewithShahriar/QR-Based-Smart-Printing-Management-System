@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import QRCode from 'qrcode';
+import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { z } from 'zod';
 import { canTransitionJobStatus } from '@qr-print/shared';
 import { requireAdmin, AuthRequest } from '../middleware/auth';
@@ -18,18 +21,25 @@ router.use(requireAdmin);
 // GET /api/admin/overview
 router.get('/overview', async (req: AuthRequest, res) => {
   const shopId = req.admin!.shopId;
+  const windowDays = req.query.window === '30' ? 30 : 7;
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
+  const rangeStart = new Date();
+  rangeStart.setDate(rangeStart.getDate() - (windowDays - 1));
+  rangeStart.setHours(0, 0, 0, 0);
 
   const [
     todayRevenueAgg,
     todayJobsCount,
     pendingJobs,
+    waitingForPrinterJobs,
     printingJobs,
     completedJobs,
     failedOrCancelledJobs,
     printedSidesAgg,
     printers,
+    printerJobsAgg,
+    dailyPrintVolumeAgg,
   ] = await Promise.all([
     PaymentTransaction.aggregate([
       {
@@ -41,29 +51,87 @@ router.get('/overview', async (req: AuthRequest, res) => {
       },
       { $group: { _id: null, total: { $sum: '$amountBdt' } } },
     ]),
-    PrintJob.countDocuments({ shopId, createdAt: { $gte: startOfToday } }),
-    PrintJob.countDocuments({ shopId, status: { $in: ['paid', 'queued'] } }),
-    PrintJob.countDocuments({ shopId, status: { $in: ['printing', 'sent_to_printer'] } }),
-    PrintJob.countDocuments({ shopId, status: 'completed' }),
-    PrintJob.countDocuments({ shopId, status: { $in: ['failed', 'cancelled'] } }),
+    PrintJob.countDocuments({ shopId, isTestJob: { $ne: true }, createdAt: { $gte: startOfToday } }),
+    PrintJob.countDocuments({ shopId, isTestJob: { $ne: true }, status: { $in: ['paid', 'queued'] } }),
+    PrintJob.countDocuments({ shopId, isTestJob: { $ne: true }, status: 'paid', assignedPrinterId: null }),
+    PrintJob.countDocuments({ shopId, isTestJob: { $ne: true }, status: { $in: ['printing', 'sent_to_printer'] } }),
+    PrintJob.countDocuments({ shopId, isTestJob: { $ne: true }, status: 'completed' }),
+    PrintJob.countDocuments({ shopId, isTestJob: { $ne: true }, status: { $in: ['failed', 'cancelled'] } }),
     PrintJob.aggregate([
       {
         $match: {
           shopId: new (require('mongoose').Types.ObjectId)(shopId),
           paymentStatus: 'verified',
+          isTestJob: { $ne: true },
+          status: { $in: ['completed', 'sent_to_printer'] },
         },
       },
       { $group: { _id: null, totalSides: { $sum: '$priceBreakdown.printedSides' } } },
     ]),
     PrinterDevice.find({ shopId }),
+    PrintJob.aggregate([
+      { $match: { shopId: new (require('mongoose').Types.ObjectId)(shopId), paymentStatus: 'verified', isTestJob: { $ne: true }, assignedPrinterId: { $ne: null } } },
+      {
+        $group: {
+          _id: '$assignedPrinterId',
+          totalJobs: { $sum: 1 },
+          completedJobs: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+          printedJobs: { $sum: { $cond: [{ $in: ['$status', ['completed', 'sent_to_printer']] }, 1, 0] } },
+          printedPages: { $sum: { $cond: [{ $in: ['$status', ['completed', 'sent_to_printer']] }, '$priceBreakdown.printedSides', 0] } },
+          activePages: { $sum: { $cond: [{ $in: ['$status', ['queued', 'printing']] }, '$priceBreakdown.printedSides', 0] } },
+        },
+      },
+    ]),
+    PrintJob.aggregate([
+      {
+        $match: {
+          shopId: new (require('mongoose').Types.ObjectId)(shopId),
+          paymentStatus: 'verified',
+          isTestJob: { $ne: true },
+          status: { $in: ['completed', 'sent_to_printer'] },
+          $or: [
+            { completedAt: { $gte: rangeStart } },
+            { sentToPrinterAt: { $gte: rangeStart } },
+          ],
+        },
+      },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: { $ifNull: ['$completedAt', '$sentToPrinterAt'] } } },
+          jobs: { $sum: 1 },
+          pages: { $sum: '$priceBreakdown.printedSides' },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]),
   ]);
 
-  const onlinePrinters = printers.filter((p) => p.status === 'online').length;
+  const onlinePrinters = printers.filter((p) =>
+    p.status === 'online' && p.lastSeenAt && Date.now() - p.lastSeenAt.getTime() < 20_000
+  ).length;
+  const printerStats = printers.map((printer) => {
+    const load = printerJobsAgg.find((row: { _id: { toString(): string } }) => String(row._id) === String(printer._id));
+    const isOnline = printer.status === 'online' && !!printer.lastSeenAt && Date.now() - printer.lastSeenAt.getTime() < 20_000;
+    return {
+      id: String(printer._id),
+      name: printer.name,
+      status: isOnline ? 'online' : 'offline',
+      isDefault: printer.isDefault,
+      isSimulated: printer.isSimulated,
+      totalJobs: load?.totalJobs || 0,
+      completedJobs: load?.completedJobs || 0,
+      printedJobs: load?.printedJobs || 0,
+      printedPages: load?.printedPages || 0,
+      activePages: load?.activePages || 0,
+    };
+  });
 
   res.json({
+    windowDays,
     todayRevenueDemoBdt: todayRevenueAgg[0]?.total || 0,
     todayJobsCount,
     pendingJobs,
+    waitingForPrinterJobs,
     printingJobs,
     completedJobs,
     failedOrCancelledJobs,
@@ -72,6 +140,12 @@ router.get('/overview', async (req: AuthRequest, res) => {
       total: printers.length,
       online: onlinePrinters,
     },
+    printerStats,
+    dailyPrintVolume: dailyPrintVolumeAgg.map((row: { _id: string; jobs: number; pages: number }) => ({
+      date: row._id,
+      jobs: row.jobs,
+      pages: row.pages,
+    })),
   });
 });
 
@@ -80,7 +154,7 @@ router.get('/jobs', async (req: AuthRequest, res) => {
   const shopId = req.admin!.shopId;
   const { search, status, paymentStatus } = req.query;
 
-  const filter: Record<string, unknown> = { shopId };
+  const filter: Record<string, unknown> = { shopId, isTestJob: { $ne: true } };
   if (typeof status === 'string' && status && status !== 'all') {
     filter.status = status;
   }
@@ -281,6 +355,11 @@ router.post('/jobs/:orderId/retry', async (req: AuthRequest, res) => {
 
 // GET /api/admin/printers
 router.get('/printers', async (req: AuthRequest, res) => {
+  const staleBefore = new Date(Date.now() - 20_000);
+  await PrinterDevice.updateMany(
+    { shopId: req.admin!.shopId, status: 'online', lastSeenAt: { $lt: staleBefore } },
+    { $set: { status: 'offline' } }
+  );
   const printers = await PrinterDevice.find({ shopId: req.admin!.shopId }).sort({
     isDefault: -1,
     name: 1,
@@ -294,6 +373,14 @@ router.post('/printers/:id/default', async (req: AuthRequest, res) => {
   const printer = await PrinterDevice.findOne({ _id: req.params.id, shopId });
   if (!printer) {
     res.status(404).json({ error: 'Printer not found.' });
+    return;
+  }
+  if (
+    printer.status !== 'online' ||
+    !printer.lastSeenAt ||
+    Date.now() - printer.lastSeenAt.getTime() >= 20_000
+  ) {
+    res.status(409).json({ error: `Printer "${printer.name}" is offline.` });
     return;
   }
   await PrinterDevice.updateMany({ shopId }, { $set: { isDefault: false } });
@@ -319,17 +406,75 @@ router.post('/printers/:id/test-page', async (req: AuthRequest, res) => {
     return;
   }
 
+  if (
+    printer.status !== 'online' ||
+    !printer.lastSeenAt ||
+    Date.now() - printer.lastSeenAt.getTime() >= 20_000
+  ) {
+    res.status(409).json({ error: `Printer "${printer.name}" is offline.` });
+    return;
+  }
+
+  const now = new Date();
+  const orderId = `TST-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const storedFilename = `${orderId.toLowerCase()}.pdf`;
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([595.28, 841.89]);
+  const font = await pdf.embedFont(StandardFonts.HelveticaBold);
+  page.drawText('SmartPrint printer test page', { x: 72, y: 730, size: 22, font, color: rgb(0.1, 0.2, 0.35) });
+  page.drawText(`Printer: ${printer.name}`, { x: 72, y: 690, size: 13, color: rgb(0.25, 0.3, 0.4) });
+  page.drawText(`Requested: ${now.toLocaleString()}`, { x: 72, y: 665, size: 11, color: rgb(0.35, 0.4, 0.5) });
+  page.drawText('If this page printed, the Print Agent connection is working.', { x: 72, y: 620, size: 11, color: rgb(0.2, 0.25, 0.35) });
+  fs.mkdirSync(env.uploadDir, { recursive: true });
+  fs.writeFileSync(path.join(env.uploadDir, storedFilename), await pdf.save());
+
+  const job = await PrintJob.create({
+    orderId,
+    shopId: printer.shopId,
+    originalFilename: 'SmartPrint Test Page.pdf',
+    storedFilename,
+    fileSizeBytes: fs.statSync(path.join(env.uploadDir, storedFilename)).size,
+    totalPages: 1,
+    selectedPagesRange: 'all',
+    selectedPagesList: [1],
+    copies: 1,
+    colorMode: 'bw',
+    duplexMode: 'single',
+    priceBreakdown: {
+      selectedPages: 1,
+      copies: 1,
+      printedSides: 1,
+      physicalSheets: 1,
+      ratePerSideBdt: 0,
+      totalAmountBdt: 0,
+      colorMode: 'bw',
+      duplexMode: 'single',
+    },
+    status: 'queued',
+    paymentStatus: 'verified',
+    assignedPrinterId: printer._id,
+    assignedPrinterName: printer.name,
+    downloadToken: crypto.randomBytes(24).toString('hex'),
+    downloadTokenExpiresAt: new Date(Date.now() + Math.max(1, env.fileRetentionHours) * 60 * 60 * 1000),
+    isTestJob: true,
+  });
+
   await PrintEvent.create({
     shopId: printer.shopId,
+    jobId: job._id,
+    orderId,
     actorType: 'admin',
     actorId: req.admin!.email,
     eventType: 'printer_test_page',
-    message: `Admin requested test page on "${printer.name}" (${printer.status}).`,
+    message: `Test page queued on "${printer.name}".`,
   });
+
+  emitEvent('job:created', { orderId, printerName: printer.name, isTestJob: true });
+  emitEvent('printer:updated', { printerId: printer._id });
 
   res.json({
     ok: true,
-    message: `Test page request recorded for "${printer.name}".`,
+    message: `Test page queued for "${printer.name}".`,
   });
 });
 
@@ -433,7 +578,7 @@ router.get('/reports', async (req: AuthRequest, res) => {
       { $group: { _id: null, total: { $sum: '$amountBdt' }, count: { $sum: 1 } } },
     ]),
     PrintJob.aggregate([
-      { $match: { shopId: new (require('mongoose').Types.ObjectId)(shopId) } },
+      { $match: { shopId: new (require('mongoose').Types.ObjectId)(shopId), isTestJob: { $ne: true } } },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]),
   ]);

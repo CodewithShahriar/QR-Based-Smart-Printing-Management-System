@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import { z } from 'zod';
@@ -10,6 +11,7 @@ import { PrintJob } from '../models/PrintJob';
 import { PrintEvent } from '../models/PrintEvent';
 import { env } from '../config/env';
 import { emitEvent } from '../services/socketService';
+import { dispatchPaidJobs } from '../services/printerScheduler';
 
 const router = Router();
 router.use(requirePrintAgent);
@@ -51,6 +53,8 @@ router.post('/heartbeat', async (req: AuthRequest, res) => {
       {
         $set: {
           name: p.name,
+          model: p.name,
+          printerNumber: `PRN-${crypto.createHash('sha1').update(`${agentId}:${p.systemName}`).digest('hex').slice(0, 4).toUpperCase()}`,
           status: p.status,
           supportsDuplex: p.supportsDuplex,
           supportsColor: p.supportsColor,
@@ -62,6 +66,14 @@ router.post('/heartbeat', async (req: AuthRequest, res) => {
       { upsert: true, new: true }
     );
   }
+
+  await PrinterDevice.updateMany(
+    { shopId: shop._id, agentId, systemName: { $nin: parsed.data.printers.map((p) => p.systemName) } },
+    { $set: { status: 'offline' } }
+  );
+
+  emitEvent('printer:updated', { agentId, printerCount: parsed.data.printers.length });
+  await dispatchPaidJobs(String(shop._id));
 
   emitEvent('agent:status', {
     agentId,
