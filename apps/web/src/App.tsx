@@ -8,12 +8,14 @@ import { AdminPrintersPage } from './pages/AdminPrintersPage';
 import { AdminPricingPage } from './pages/AdminPricingPage';
 import { AdminQrPage } from './pages/AdminQrPage';
 import { AdminReportsPage } from './pages/AdminReportsPage';
+import { QrStartPage } from './pages/QrStartPage';
 
 export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<CustomerPrintPage />} />
+        <Route path="/" element={<QrStartPage />} />
+        <Route path="/upload" element={<CustomerPrintPage />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin" element={<AdminDashboardLayout />}>
           <Route index element={<AdminOverviewPage />} />

@@ -3,6 +3,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
+import QRCode from 'qrcode';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
@@ -21,6 +22,18 @@ import { emitEvent } from '../services/socketService';
 const router = Router();
 
 fs.mkdirSync(env.uploadDir, { recursive: true });
+
+// GET /api/public/qr - QR target for the customer start screen
+router.get('/qr', async (_req, res) => {
+  const shop = await Shop.findOne();
+  const targetUrl = new URL('/upload', shop?.publicUrl || env.publicWebUrl).toString();
+  const qrDataUrl = await QRCode.toDataURL(targetUrl, {
+    width: 360,
+    margin: 2,
+    color: { dark: '#0f172a', light: '#ffffff' },
+  });
+  res.json({ targetUrl, qrDataUrl });
+});
 
 const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

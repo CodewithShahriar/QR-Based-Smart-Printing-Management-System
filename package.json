@@ -14,5 +14,9 @@
     "test": "npm run test --workspace=apps/api",
     "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web",
     "seed": "npm run seed --workspace=apps/api"
+  },
+  "overrides": {},
+  "devDependencies": {
+    "rollup": "npm:@rollup/wasm-node@^4.71.1"
   }
 }

@@ -5,11 +5,11 @@ import {
   Upload,
   Printer,
   CheckCircle2,
-  XCircle,
   AlertCircle,
   FileText,
-  ShieldCheck,
   Loader2,
+  ArrowLeft,
+  Smartphone,
 } from 'lucide-react';
 import {
   calculatePrintPrice,
@@ -45,6 +45,7 @@ interface JobData {
   status: JobStatus;
   paymentStatus: string;
   queuePosition?: number;
+  assignedPrinterName?: string | null;
 }
 
 export function CustomerPrintPage() {
@@ -63,6 +64,9 @@ export function CustomerPrintPage() {
   const [duplexMode, setDuplexMode] = useState<DuplexMode>('single');
   const [customerNote, setCustomerNote] = useState('');
   const [txRef, setTxRef] = useState<string | null>(null);
+  const [paymentScreen, setPaymentScreen] = useState<'number' | 'otp'>('number');
+  const [paymentPhone, setPaymentPhone] = useState('');
+  const [demoOtp, setDemoOtp] = useState('');
 
   useEffect(() => {
     apiFetch<ShopInfo>('/api/public/shop')
@@ -73,12 +77,17 @@ export function CustomerPrintPage() {
   useEffect(() => {
     if (!job?.orderId || step !== 'confirmed') return;
     const socket = io(SOCKET_URL);
+    const refreshJob = () => {
+      apiFetch<JobData>(`/api/public/jobs/${job.orderId}`).then(setJob).catch(() => {});
+    };
     socket.on('job:updated', (payload: { orderId: string; status: JobStatus }) => {
       if (payload.orderId === job.orderId) {
-        apiFetch<JobData>(`/api/public/jobs/${job.orderId}`).then(setJob).catch(() => {});
+        refreshJob();
       }
     });
+    const refreshInterval = window.setInterval(refreshJob, 4000);
     return () => {
+      window.clearInterval(refreshInterval);
       socket.disconnect();
     };
   }, [job?.orderId, step]);
@@ -154,6 +163,8 @@ export function CustomerPrintPage() {
         }
       );
       setJob(res.job);
+      setPaymentScreen('number');
+      setDemoOtp('');
       setStep('payment');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save print options.');
@@ -228,9 +239,10 @@ export function CustomerPrintPage() {
 
         {step === 'upload' && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900">Upload your PDF</h2>
+            <span className="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">QR SELF-SERVICE PRINTING</span>
+            <h2 className="mt-3 text-lg font-semibold text-slate-900">Start your print order</h2>
             <p className="mt-1 text-sm text-slate-500">
-              No WhatsApp needed. Upload your PDF, choose print options, and pay in seconds.
+              You're at the shop's QR page. Upload a PDF, choose print options, and pay with the demo checkout.
             </p>
 
             <label className="mt-6 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 px-6 py-12 text-center transition hover:border-indigo-400 hover:bg-indigo-50">
@@ -430,102 +442,139 @@ export function CustomerPrintPage() {
         )}
 
         {step === 'payment' && job && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                  DEMO PAYMENT SIMULATOR
-                </span>
-                <h2 className="mt-2 text-lg font-semibold text-slate-900">
-                  Order {job.orderId}
-                </h2>
+          <div className="mx-auto max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+            <div className="bg-[#e2136e] px-5 pb-5 pt-4 text-white">
+              <div className="flex items-center justify-between">
+                {paymentScreen === 'otp' ? (
+                  <button type="button" onClick={() => setPaymentScreen('number')} aria-label="Back" className="rounded-full p-1 hover:bg-white/15">
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+                ) : <span className="h-7 w-7" />}
+                <div className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
+                  <img src="/bkash-mark.svg" alt="bKash" className="h-9 w-9 rounded-lg" />
+                  bKash
+                </div>
+                <span className="h-7 w-7" />
               </div>
-              <div className="text-right">
-                <p className="text-xs text-slate-500">Server-Verified Total</p>
-                <p className="text-2xl font-bold text-indigo-600">
-                  BDT {job.priceBreakdown.totalAmountBdt}
-                </p>
+              <p className="mt-4 text-center text-sm text-white/90">Payment to {shop?.name || 'SmartPrint BD'}</p>
+              <p className="mt-1 text-center text-3xl font-bold">BDT {job.priceBreakdown.totalAmountBdt}</p>
+              <p className="mt-1 text-center text-xs text-white/80">Order {job.orderId}</p>
+            </div>
+            <div className="space-y-5 p-5">
+              <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                <p><strong>File:</strong> {job.originalFilename}</p>
+                <p className="mt-1"><strong>Print:</strong> {job.selectedPagesCount} pages · {job.copies} {job.copies === 1 ? 'copy' : 'copies'} · {job.colorMode === 'bw' ? 'B&W' : 'Color'}</p>
               </div>
-            </div>
-
-            <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700 space-y-1">
-              <p>
-                <strong>File:</strong> {job.originalFilename}
-              </p>
-              <p>
-                <strong>Pages:</strong> {job.selectedPagesCount} selected ({job.selectedPagesRange}) •{' '}
-                {job.copies} {job.copies === 1 ? 'copy' : 'copies'}
-              </p>
-              <p>
-                <strong>Mode:</strong> {job.colorMode === 'bw' ? 'Black & White' : 'Color'} •{' '}
-                {job.duplexMode === 'single' ? 'Single-sided' : 'Double-sided'} (
-                {job.priceBreakdown.physicalSheets} sheets)
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-              <strong>Demo Notice:</strong> This is a simulated payment for MVP demonstration. No
-              real bKash or financial transaction is processed.
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                disabled={paying}
-                onClick={() => handleDemoPayment('success')}
-                className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                <ShieldCheck className="h-4 w-4" />
-                Simulate Payment Success
-              </button>
-              <button
-                type="button"
-                disabled={paying}
-                onClick={() => handleDemoPayment('failure')}
-                className="flex items-center justify-center gap-2 rounded-xl border border-red-300 bg-white px-4 py-3 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
-              >
-                <XCircle className="h-4 w-4" />
-                Simulate Payment Failure
-              </button>
+              {paymentScreen === 'number' ? (
+                <form onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!/^01[3-9]\d{8}$/.test(paymentPhone.replace(/\s/g, ''))) {
+                    setError('Enter a valid 11-digit Bangladeshi mobile number (01XXXXXXXXX).');
+                    return;
+                  }
+                  setError(null);
+                  setPaymentScreen('otp');
+                }} className="space-y-4">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                    <Smartphone className="h-4 w-4 text-[#e2136e]" /> Enter your bKash account number
+                  </div>
+                  <label className="block">
+                    <span className="mb-1 block text-xs text-slate-500">Mobile number</span>
+                    <div className="flex rounded-xl border border-slate-300 focus-within:border-[#e2136e] focus-within:ring-2 focus-within:ring-pink-100">
+                      <span className="border-r border-slate-200 px-3 py-3 text-sm text-slate-500">+88</span>
+                      <input value={paymentPhone} onChange={(event) => setPaymentPhone(event.target.value)} inputMode="numeric" autoComplete="tel-national" placeholder="01XXXXXXXXX" maxLength={13} className="min-w-0 flex-1 rounded-r-xl px-3 py-3 text-sm outline-none" />
+                    </div>
+                  </label>
+                  <p className="text-xs text-slate-500">Use any valid-format number. No SMS will be sent.</p>
+                  <button type="submit" className="w-full rounded-xl bg-[#e2136e] px-4 py-3 text-sm font-bold text-white hover:bg-[#c71060]">Continue</button>
+                </form>
+              ) : (
+                <form onSubmit={(event) => {
+                  event.preventDefault();
+                  if (demoOtp !== '123456') {
+                    setError('Demo OTP is incorrect. Enter 123456 to complete this demo payment.');
+                    return;
+                  }
+                  void handleDemoPayment('success');
+                }} className="space-y-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-800">Enter verification code</h3>
+                    <p className="mt-1 text-xs text-slate-500">Use verification code <strong className="text-slate-700">123456</strong> to continue.</p>
+                  </div>
+                  <input value={demoOtp} onChange={(event) => setDemoOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit demo code" className="w-full rounded-xl border border-slate-300 px-3 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-[#e2136e]" />
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+                    This checkout does not contact bKash, send an OTP, ask for a PIN, or process a real payment.
+                  </div>
+                  <button type="submit" disabled={paying || demoOtp.length !== 6} className="w-full rounded-xl bg-[#e2136e] px-4 py-3 text-sm font-bold text-white hover:bg-[#c71060] disabled:opacity-50">
+                    {paying ? 'Verifying demo payment…' : `Pay BDT ${job.priceBreakdown.totalAmountBdt}`}
+                  </button>
+                  <button type="button" disabled={paying} onClick={() => handleDemoPayment('failure')} className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Simulate payment failure</button>
+                </form>
+              )}
+              <p className="text-center text-[11px] text-slate-400">No real payment will be processed.</p>
             </div>
           </div>
         )}
-
         {step === 'confirmed' && job && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm space-y-4">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
               <CheckCircle2 className="h-8 w-8" />
             </div>
-            <h2 className="text-xl font-bold text-slate-900">Print Job Confirmed!</h2>
+            <h2 className="text-xl font-bold text-slate-900">Payment successful!</h2>
             <p className="text-sm text-slate-600">
-              Show Order ID <strong className="text-slate-900">{job.orderId}</strong> at the counter
-              when picking up your prints.
+              Keep this order number and show it at the print counter.
             </p>
 
             <div className="mx-auto max-w-sm rounded-xl bg-slate-50 p-4 text-left text-sm space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-slate-500">Status</span>
-                <span className="font-semibold uppercase text-indigo-600">{job.status}</span>
+                <span className="text-slate-500">Order number</span>
+                <span className="font-mono font-bold text-slate-900">{job.orderId}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Queue Position</span>
+                <span className="text-slate-500">Print queue</span>
                 <span className="font-semibold text-slate-900">
-                  {job.queuePosition ? `#${job.queuePosition}` : 'In progress'}
+                  {job.queuePosition ? `Number ${job.queuePosition}` : 'Waiting for shop'}
                 </span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-slate-500">Printer</span>
+                <span className="text-right font-semibold text-slate-900">
+                  {job.assignedPrinterName || 'Waiting for shop to assign a printer'}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-slate-500">Print quantity</span>
+                <span className="text-right font-semibold text-slate-900">
+                  {job.selectedPagesCount} pages × {job.copies} {job.copies === 1 ? 'copy' : 'copies'} = {job.selectedPagesCount * job.copies} printed pages
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Paper sheets</span>
+                <span className="font-semibold text-slate-900">{job.priceBreakdown.physicalSheets}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Print status</span>
+                <span className="font-semibold capitalize text-indigo-600">{job.status.replaceAll('_', ' ')}</span>
               </div>
               {txRef && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Demo Ref</span>
+                  <span className="text-slate-500">Payment reference</span>
                   <span className="font-mono text-xs text-slate-700">{txRef}</span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-slate-500">Amount Paid (Demo)</span>
+                <span className="text-slate-500">Amount</span>
                 <span className="font-semibold text-slate-900">
                   BDT {job.priceBreakdown.totalAmountBdt}
                 </span>
               </div>
             </div>
+
+            <p className="mx-auto max-w-sm text-xs leading-relaxed text-slate-500">
+              {job.assignedPrinterName
+                ? `Your order will print on ${job.assignedPrinterName}. The status updates here as the shop processes it.`
+                : 'Payment is complete. The shop still needs to approve the job and assign a printer. The printer name will appear here once assigned.'}
+            </p>
 
             <button
               type="button"

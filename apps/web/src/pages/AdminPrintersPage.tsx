@@ -48,7 +48,7 @@ export function AdminPrintersPage() {
       <div>
         <h1 className="text-xl font-bold text-slate-900">Printers & Local Print Agent</h1>
         <p className="text-sm text-slate-500">
-          Printers are discovered automatically by the Python Print Agent running on the shop PC.
+          Connect a printer to the shop PC, then run <code className="rounded bg-slate-100 px-1">python agent.py</code> from <code className="rounded bg-slate-100 px-1">apps/print-agent</code>.
         </p>
       </div>
 
@@ -59,9 +59,25 @@ export function AdminPrintersPage() {
       )}
 
       {printers.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          No printers reported yet. Start the Python Print Agent (`apps/print-agent/agent.py`) to
-          discover printers.
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <Printer className="h-6 w-6 text-indigo-600" />
+                <div>
+                  <h3 className="font-semibold text-slate-900">Demo Printer 01</h3>
+                  <p className="text-xs text-slate-500">Simulated printer · preview only</p>
+                </div>
+              </div>
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Agent offline</span>
+            </div>
+            <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+              This sample printer is for the screen preview. Start the Print Agent to discover printers and process jobs.
+            </p>
+          </div>
+          <div className="flex items-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-600">
+            No printers have reported to the system yet. Install the printer on this PC and start the Print Agent to connect it.
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
