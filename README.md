@@ -752,6 +752,20 @@ This project is intended to use the MIT License. Add the corresponding `LICENSE`
 
 ---
 
+## Project Status: Demo - Work in Progress
+
+> **This project is not complete and is intended for demonstration and development. Some workflows use simulated data and behavior. Do not use it as a production printing or payment service.**
+
+### Work Still Needed
+
+- Integrate and verify an official merchant payment gateway; current payment behavior is simulated.
+- Test the local Print Agent with real printers across supported shop computers and resolve device-specific issues.
+- Finish production security, privacy, file-retention, backup, and recovery reviews.
+- Configure and verify production hosting, HTTPS, monitoring, and operational support.
+- Complete end-to-end testing for payment, printer failures, job retries, and customer notifications.
+
+---
+
 <p align="center">
   <strong>Smart QR-Based Printing Management System</strong>
   <br />
