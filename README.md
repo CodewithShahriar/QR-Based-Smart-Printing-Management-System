@@ -33,17 +33,8 @@ The system combines a modern web application with a local Print Agent that commu
 
 ## App Preview
 
-The screenshots below follow the customer journey in page order: QR start, PDF setup, payment, live print progress, and print completion.
-
 <p align="center">
-  <img src="docs/preview/1.png" width="210" alt="Customer QR start page" />&nbsp;&nbsp;
-  <img src="docs/preview/2.png" width="210" alt="PDF preview and print settings" />&nbsp;&nbsp;
-  <img src="docs/preview/3.png" width="210" alt="Simulated bKash payment screen" />
-</p>
-
-<p align="center">
-  <img src="docs/preview/4.png" width="220" alt="Payment confirmation with live print progress" />&nbsp;&nbsp;
-  <img src="docs/preview/5.png" width="220" alt="Print completion and assigned printer pickup" />
+  <img src="docs/preview/Preview.jpeg" width="900" alt="Smart QR-Based Printing Management System app preview" />
 </p>
 
 ## ✨ Key Features
