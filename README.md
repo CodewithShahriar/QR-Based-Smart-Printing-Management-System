@@ -1,5 +1,7 @@
 # Smart QR-Based Printing Management System
 
+> **Setup and real-world operations:** [Read the full installation, printer-agent, customer workflow, and production-readiness guide](docs/REAL-WORLD-SETUP.md).
+
 <p align="center">
   <strong>Scan. Upload. Pay. Print.</strong>
   <br />
