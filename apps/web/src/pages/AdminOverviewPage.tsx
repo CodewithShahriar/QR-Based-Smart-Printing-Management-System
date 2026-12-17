@@ -15,10 +15,13 @@ import { apiFetch, SOCKET_URL } from '../lib/api';
 interface PrinterStat {
   id: string;
   name: string;
+  model?: string;
+  printerNumber?: string;
   status: string;
   isDefault: boolean;
   isSimulated: boolean;
   totalJobs: number;
+  customerOrders: number;
   completedJobs: number;
   printedJobs: number;
   printedPages: number;
@@ -197,8 +200,8 @@ export function AdminOverviewPage() {
               <div key={printer.id} className="rounded-xl border border-slate-100 p-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-800">{printer.name}</p>
-                    <p className="mt-1 text-xs text-slate-500">{printer.printedJobs} jobs sent · {printer.printedPages} pages</p>
+                    <p className="truncate text-sm font-semibold text-slate-800">{printer.printerNumber ? `${printer.printerNumber} · ` : ''}{printer.model || printer.name}</p>
+                    <p className="mt-1 text-xs text-slate-500">{printer.customerOrders} customer orders · {printer.printedPages} pages sent</p>
                   </div>
                   <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${printer.status === 'online' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
                     {printer.status}

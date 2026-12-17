@@ -14,6 +14,8 @@ import { PrintEvent } from '../models/PrintEvent';
 import { Shop } from '../models/Shop';
 import { env } from '../config/env';
 import { emitEvent } from '../services/socketService';
+import { dispatchPaidJobs, rerouteQueuedJobs } from '../services/printerScheduler';
+import { runDemoPrintQueue } from '../services/demoPrintSimulator';
 
 const router = Router();
 router.use(requireAdmin);
@@ -107,18 +109,21 @@ router.get('/overview', async (req: AuthRequest, res) => {
   ]);
 
   const onlinePrinters = printers.filter((p) =>
-    p.status === 'online' && p.lastSeenAt && Date.now() - p.lastSeenAt.getTime() < 20_000
+    p.status === 'online' && (p.agentId === 'demo-simulator' || (!!p.lastSeenAt && Date.now() - p.lastSeenAt.getTime() < 20_000))
   ).length;
   const printerStats = printers.map((printer) => {
     const load = printerJobsAgg.find((row: { _id: { toString(): string } }) => String(row._id) === String(printer._id));
-    const isOnline = printer.status === 'online' && !!printer.lastSeenAt && Date.now() - printer.lastSeenAt.getTime() < 20_000;
+    const isOnline = printer.status === 'online' && (printer.agentId === 'demo-simulator' || (!!printer.lastSeenAt && Date.now() - printer.lastSeenAt.getTime() < 20_000));
     return {
       id: String(printer._id),
       name: printer.name,
+      model: printer.model,
+      printerNumber: printer.printerNumber,
       status: isOnline ? 'online' : 'offline',
       isDefault: printer.isDefault,
       isSimulated: printer.isSimulated,
       totalJobs: load?.totalJobs || 0,
+      customerOrders: load?.totalJobs || 0,
       completedJobs: load?.completedJobs || 0,
       printedJobs: load?.printedJobs || 0,
       printedPages: load?.printedPages || 0,
@@ -357,7 +362,7 @@ router.post('/jobs/:orderId/retry', async (req: AuthRequest, res) => {
 router.get('/printers', async (req: AuthRequest, res) => {
   const staleBefore = new Date(Date.now() - 20_000);
   await PrinterDevice.updateMany(
-    { shopId: req.admin!.shopId, status: 'online', lastSeenAt: { $lt: staleBefore } },
+    { shopId: req.admin!.shopId, agentId: { $ne: 'demo-simulator' }, status: 'online', lastSeenAt: { $lt: staleBefore } },
     { $set: { status: 'offline' } }
   );
   const printers = await PrinterDevice.find({ shopId: req.admin!.shopId }).sort({
@@ -365,6 +370,36 @@ router.get('/printers', async (req: AuthRequest, res) => {
     name: 1,
   });
   res.json({ printers });
+});
+
+// POST /api/admin/printers/:id/status - control a demo printer's availability
+router.post('/printers/:id/status', async (req: AuthRequest, res) => {
+  const parsed = z.object({ status: z.enum(['online', 'offline']) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Choose online or offline.' });
+    return;
+  }
+  const printer = await PrinterDevice.findOne({
+    _id: req.params.id,
+    shopId: req.admin!.shopId,
+    agentId: 'demo-simulator',
+  });
+  if (!printer) {
+    res.status(404).json({ error: 'Demo printer not found.' });
+    return;
+  }
+  printer.status = parsed.data.status;
+  printer.lastSeenAt = new Date();
+  printer.lastError = null;
+  await printer.save();
+  emitEvent('printer:updated', { printerId: printer._id, status: printer.status });
+  if (printer.status === 'online') {
+    await dispatchPaidJobs(String(printer.shopId));
+    void runDemoPrintQueue(printer._id);
+  } else {
+    await rerouteQueuedJobs(String(printer.shopId), String(printer._id));
+  }
+  res.json({ printer });
 });
 
 // POST /api/admin/printers/:id/default
@@ -377,8 +412,7 @@ router.post('/printers/:id/default', async (req: AuthRequest, res) => {
   }
   if (
     printer.status !== 'online' ||
-    !printer.lastSeenAt ||
-    Date.now() - printer.lastSeenAt.getTime() >= 20_000
+    (printer.agentId !== 'demo-simulator' && (!printer.lastSeenAt || Date.now() - printer.lastSeenAt.getTime() >= 20_000))
   ) {
     res.status(409).json({ error: `Printer "${printer.name}" is offline.` });
     return;
@@ -408,8 +442,7 @@ router.post('/printers/:id/test-page', async (req: AuthRequest, res) => {
 
   if (
     printer.status !== 'online' ||
-    !printer.lastSeenAt ||
-    Date.now() - printer.lastSeenAt.getTime() >= 20_000
+    (printer.agentId !== 'demo-simulator' && (!printer.lastSeenAt || Date.now() - printer.lastSeenAt.getTime() >= 20_000))
   ) {
     res.status(409).json({ error: `Printer "${printer.name}" is offline.` });
     return;
@@ -458,6 +491,10 @@ router.post('/printers/:id/test-page', async (req: AuthRequest, res) => {
     downloadTokenExpiresAt: new Date(Date.now() + Math.max(1, env.fileRetentionHours) * 60 * 60 * 1000),
     isTestJob: true,
   });
+
+  if (printer.agentId === 'demo-simulator') {
+    void runDemoPrintQueue(printer._id);
+  }
 
   await PrintEvent.create({
     shopId: printer.shopId,

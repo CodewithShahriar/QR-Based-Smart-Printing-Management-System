@@ -170,11 +170,16 @@ router.post('/jobs/:orderId/status', async (req: AuthRequest, res) => {
   }
 
   job.status = parsed.data.status;
+  if (parsed.data.status === 'printing') {
+    job.printProgressPercent = Math.max(job.printProgressPercent || 0, 5);
+  }
   if (parsed.data.status === 'sent_to_printer') {
     job.sentToPrinterAt = new Date();
+    job.printProgressPercent = 95;
   }
   if (parsed.data.status === 'completed') {
     job.completedAt = new Date();
+    job.printProgressPercent = 100;
   }
   if (parsed.data.status === 'failed') {
     job.failureReason = parsed.data.failureReason || 'Print agent reported an error.';
@@ -197,6 +202,9 @@ router.post('/jobs/:orderId/status', async (req: AuthRequest, res) => {
     orderId: job.orderId,
     status: job.status,
     failureReason: job.failureReason,
+    assignedPrinterName: job.assignedPrinterName,
+    assignedPrinterNumber: job.assignedPrinterNumber,
+    printProgressPercent: job.printProgressPercent,
   });
 
   res.json({ ok: true, status: job.status });

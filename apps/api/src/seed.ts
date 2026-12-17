@@ -19,7 +19,19 @@ export async function ensureSeeded(): Promise<void> {
     });
   }
 
-  const demoPrinters = [
+  const demoPrinters: Array<{
+    printerNumber: string;
+    model: string;
+    name: string;
+    systemName: string;
+    status: 'online' | 'offline';
+    technology: string;
+    paperSize: string;
+    connectionType: string;
+    printSpeedPpm: number;
+    supportsColor: boolean;
+    supportsDuplex: boolean;
+  }> = [
     {
       printerNumber: 'PRN-01',
       model: 'SmartPrint Mono L420',

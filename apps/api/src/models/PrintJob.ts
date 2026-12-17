@@ -3,6 +3,7 @@ import { ColorMode, DuplexMode, JobStatus, PaymentStatus, PriceBreakdown } from 
 
 export interface IPrintJob extends Document {
   orderId: string;
+  customerId?: string;
   shopId: mongoose.Types.ObjectId;
   originalFilename: string;
   storedFilename: string;
@@ -35,6 +36,7 @@ export interface IPrintJob extends Document {
 const PrintJobSchema = new Schema<IPrintJob>(
   {
     orderId: { type: String, required: true, unique: true, index: true },
+    customerId: { type: String, index: true },
     shopId: { type: Schema.Types.ObjectId, ref: 'Shop', required: true, index: true },
     originalFilename: { type: String, required: true },
     storedFilename: { type: String, required: true },

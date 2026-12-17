@@ -353,6 +353,8 @@ router.get('/jobs/:orderId', async (req, res) => {
     status: job.status,
     paymentStatus: job.paymentStatus,
     assignedPrinterName: job.assignedPrinterName,
+    assignedPrinterNumber: job.assignedPrinterNumber,
+    printProgressPercent: job.printProgressPercent,
     failureReason: job.failureReason,
     queuePosition,
     createdAt: job.createdAt,

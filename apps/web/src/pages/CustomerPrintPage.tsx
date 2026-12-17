@@ -46,6 +46,8 @@ interface JobData {
   paymentStatus: string;
   queuePosition?: number;
   assignedPrinterName?: string | null;
+  assignedPrinterNumber?: string | null;
+  printProgressPercent?: number;
 }
 
 export function CustomerPrintPage() {
@@ -569,9 +571,81 @@ export function CustomerPrintPage() {
               </div>
             </div>
 
+            <div className="mx-auto max-w-sm rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Live print progress</h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {job.assignedPrinterNumber
+                      ? `${job.assignedPrinterNumber} · ${job.assignedPrinterName}`
+                      : 'Finding an online printer'}
+                  </p>
+                </div>
+                {job.status === 'printing' && (
+                  <span className="text-xs font-bold text-indigo-700">{job.printProgressPercent || 0}%</span>
+                )}
+              </div>
+
+              <div className="mb-4 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-700"
+                  style={{ width: `${job.status === 'completed' ? 100 : job.status === 'sent_to_printer' ? 95 : job.printProgressPercent || 0}%` }}
+                />
+              </div>
+
+              <ol className="space-y-3">
+                {[
+                  {
+                    label: 'Payment Verified',
+                    detail: 'Payment confirmed',
+                    done: job.paymentStatus === 'verified',
+                    active: false,
+                  },
+                  {
+                    label: 'Queued for Printing',
+                    detail: job.queuePosition ? `Queue number ${job.queuePosition}` : 'Order received',
+                    done: ['queued', 'printing', 'sent_to_printer', 'completed'].includes(job.status),
+                    active: job.status === 'paid',
+                  },
+                  {
+                    label: 'Assigned to Printer',
+                    detail: job.assignedPrinterName
+                      ? `${job.assignedPrinterNumber || ''} ${job.assignedPrinterName}`.trim()
+                      : 'Waiting for an online printer',
+                    done: Boolean(job.assignedPrinterName),
+                    active: false,
+                  },
+                  {
+                    label: 'Printing',
+                    detail: job.status === 'printing' ? `${job.printProgressPercent || 0}% complete` : 'Print job in progress',
+                    done: ['sent_to_printer', 'completed'].includes(job.status),
+                    active: job.status === 'printing',
+                  },
+                  {
+                    label: job.status === 'sent_to_printer' ? 'Awaiting Confirmation' : 'Print Completed',
+                    detail: job.status === 'sent_to_printer'
+                      ? 'The printer accepted the job; shop confirmation is pending.'
+                      : job.status === 'completed' ? 'Your pages are ready.' : 'Final print status',
+                    done: job.status === 'completed',
+                    active: job.status === 'sent_to_printer',
+                  },
+                ].map((stage, index) => (
+                  <li key={stage.label} className="flex items-start gap-3">
+                    <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${stage.done ? 'bg-emerald-100 text-emerald-700' : stage.active ? 'bg-indigo-100 text-indigo-700 ring-2 ring-indigo-100' : 'bg-slate-100 text-slate-400'}`}>
+                      {stage.done ? '✓' : index + 1}
+                    </span>
+                    <span className="min-w-0">
+                      <span className={`block text-xs font-semibold ${stage.done || stage.active ? 'text-slate-900' : 'text-slate-400'}`}>{stage.label}</span>
+                      <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">{stage.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
             <p className="mx-auto max-w-sm text-xs leading-relaxed text-slate-500">
               {job.assignedPrinterName
-                ? `Your order will print on ${job.assignedPrinterName}. The status updates here as the shop processes it.`
+                ? `Your order will print on ${job.assignedPrinterNumber ? `${job.assignedPrinterNumber} · ` : ''}${job.assignedPrinterName}. Progress updates here automatically.`
                 : 'Payment is complete. An online printer will be assigned automatically as soon as one is available; no shop approval is needed.'}
             </p>
 

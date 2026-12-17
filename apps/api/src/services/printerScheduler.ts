@@ -22,6 +22,27 @@ export function dispatchPaidJobs(shopId: string): Promise<void> {
   return run;
 }
 
+export async function rerouteQueuedJobs(shopId: string, printerId: string): Promise<void> {
+  const queuedJobs = await PrintJob.find({
+    shopId,
+    assignedPrinterId: printerId,
+    status: 'queued',
+    paymentStatus: 'verified',
+  });
+  for (const job of queuedJobs) {
+    job.status = 'paid';
+    job.assignedPrinterId = null;
+    job.assignedPrinterName = null;
+    job.assignedPrinterNumber = null;
+    job.downloadToken = null;
+    job.downloadTokenExpiresAt = null;
+    job.printProgressPercent = 0;
+    await job.save();
+    emitEvent('job:updated', { orderId: job.orderId, status: job.status, printProgressPercent: 0 });
+  }
+  await dispatchPaidJobs(shopId);
+}
+
 async function dispatchForShop(shopId: string): Promise<void> {
   const pendingJobs = await PrintJob.find({ shopId, status: 'paid', paymentStatus: 'verified' })
     .sort({ createdAt: 1 });
@@ -84,15 +105,15 @@ async function chooseLeastLoadedPrinter(shopId: string, printerIds: string[]) {
         assignedPrinterId: { $in: objectIds },
         paymentStatus: 'verified',
         isTestJob: { $ne: true },
-        status: { $in: ['queued', 'printing', 'completed'] },
+        status: { $in: ['queued', 'printing', 'sent_to_printer', 'completed'] },
       },
     },
     {
       $group: {
         _id: '$assignedPrinterId',
         activePages: { $sum: { $cond: [{ $in: ['$status', ['queued', 'printing']] }, '$priceBreakdown.printedSides', 0] } },
-        completedPages: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, '$priceBreakdown.printedSides', 0] } },
-        completedJobs: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+        completedPages: { $sum: { $cond: [{ $in: ['$status', ['sent_to_printer', 'completed']] }, '$priceBreakdown.printedSides', 0] } },
+        completedJobs: { $sum: { $cond: [{ $in: ['$status', ['sent_to_printer', 'completed']] }, 1, 0] } },
       },
     },
   ]);
